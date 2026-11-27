@@ -68,26 +68,35 @@
         </div>
     </div>
     <div class="card-body">
-        <hr>
-        <p>{{ $letter->description }}</p>
-        <div class="d-flex justify-content-between flex-column flex-sm-row">
-            <small class="text-secondary">{{ $letter->note }}</small>
-            @if(count($letter->attachments))
-                <div>
-                    @foreach($letter->attachments as $attachment)
-                        <a href="{{ $attachment->path_url }}" target="_blank">
-                            @if($attachment->extension == 'pdf')
-                                <i class="bx bxs-file-pdf display-6 cursor-pointer text-primary"></i>
-                            @elseif(in_array($attachment->extension, ['jpg', 'jpeg']))
-                                <i class="bx bxs-file-jpg display-6 cursor-pointer text-primary"></i>
-                            @elseif($attachment->extension == 'png')
-                                <i class="bx bxs-file-png display-6 cursor-pointer text-primary"></i>
-                            @endif
-                        </a>
-                    @endforeach
-                </div>
-            @endif
-        </div>
-        {{ $slot }}
+    <hr>
+    <p>{{ $letter->description }}</p>
+    <div class="d-flex justify-content-between flex-column flex-sm-row">
+        <small class="text-secondary">{{ $letter->note }}</small>
+        @if(count($letter->attachments))
+            <div class="d-flex mt-2 mt-sm-0">
+                @foreach($letter->attachments as $attachment)
+                    @php
+                        // Tentukan ikon dan warna berdasarkan ekstensi
+                        $iconClass = 'bx bxs-file display-6';
+                        $colorClass = 'text-primary';
+                        if ($attachment->extension == 'pdf') {
+                            $iconClass = 'bx bxs-file-pdf display-6';
+                            $colorClass = 'text-danger';
+                        } elseif (in_array($attachment->extension, ['jpg', 'jpeg', 'png'])) {
+                            $iconClass = 'bx bxs-file-image display-6';
+                            $colorClass = 'text-primary';
+                        }
+                    @endphp
+                    <a href="{{ $attachment->path_url }}" target="_blank"
+                       class="text-decoration-none text-center mx-2">
+                        <div class="d-flex flex-column align-items-center">
+                            <i class="{{ $iconClass }} {{ $colorClass }}"></i>
+                            <small class="text-secondary mt-1">Download</small>
+                        </div>
+                    </a>
+                @endforeach
+            </div>
+        @endif
     </div>
+    {{ $slot }}
 </div>

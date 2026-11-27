@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Request;
 use App\Http\Controllers\DigitalSignatureController;
 
 /*
@@ -15,18 +16,40 @@ use App\Http\Controllers\DigitalSignatureController;
 |
 */
 
-Route::get('/', function () {
-    return view('home');
-})->name('home');
+// Unduh semua surat masuk
+Route::get('incoming/download-all', [App\Http\Controllers\IncomingLetterController::class, 'downloadAll'])
+    ->name('transaction.incoming.download-all');
 
+// Tampilkan halaman login custom (login view)
+Route::get('/', function () {
+    return view('pages.login');
+})->name('login');
+
+// Proses login (POST)
+Route::post('/login', function (Request $request) {
+    $credentials = $request->only('email', 'password');
+
+    if (Auth::attempt($credentials)) {
+        $request->session()->regenerate();
+        return redirect()->intended('/dashboard');
+    }
+
+    return back()->withErrors([
+        'email' => 'Email atau password salah.',
+    ])->onlyInput('email');
+})->name('login.process');
+
+// Semua route yang butuh login
 Route::middleware(['auth'])->group(function () {
     Route::get('/home', function () {
         return redirect()->route('dashboard');
     })->name('home.redirect');
+
     Route::get('/dashboard', [\App\Http\Controllers\PageController::class, 'index'])->name('dashboard');
+
     Route::get('/logout', function () {
         Auth::logout();
-        return redirect()->route('home');
+        return redirect()->route('login');
     })->name('logout');
 
     Route::resource('user', \App\Http\Controllers\UserController::class)
@@ -43,23 +66,14 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('/{digitalSignature}/revoke', [DigitalSignatureController::class, 'revoke'])->name('revoke');
     });
 
-    Route::get('profile', [\App\Http\Controllers\PageController::class, 'profile'])
-        ->name('profile.show');
-    Route::put('profile', [\App\Http\Controllers\PageController::class, 'profileUpdate'])
-        ->name('profile.update');
-    Route::put('profile/deactivate', [\App\Http\Controllers\PageController::class, 'deactivate'])
-        ->name('profile.deactivate')
-        ->middleware(['role:staff']);
+    Route::get('profile', [\App\Http\Controllers\PageController::class, 'profile'])->name('profile.show');
+    Route::put('profile', [\App\Http\Controllers\PageController::class, 'profileUpdate'])->name('profile.update');
+    Route::put('profile/deactivate', [\App\Http\Controllers\PageController::class, 'deactivate'])->name('profile.deactivate')->middleware(['role:staff']);
 
-    Route::get('settings', [\App\Http\Controllers\PageController::class, 'settings'])
-        ->name('settings.show')
-        ->middleware(['role:admin']);
-    Route::put('settings', [\App\Http\Controllers\PageController::class, 'settingsUpdate'])
-        ->name('settings.update')
-        ->middleware(['role:admin']);
+    Route::get('settings', [\App\Http\Controllers\PageController::class, 'settings'])->name('settings.show')->middleware(['role:admin']);
+    Route::put('settings', [\App\Http\Controllers\PageController::class, 'settingsUpdate'])->name('settings.update')->middleware(['role:admin']);
 
-    Route::delete('attachment', [\App\Http\Controllers\PageController::class, 'removeAttachment'])
-        ->name('attachment.destroy');
+    Route::delete('attachment', [\App\Http\Controllers\PageController::class, 'removeAttachment'])->name('attachment.destroy');
 
     Route::prefix('transaction')->as('transaction.')->group(function () {
         Route::resource('incoming', \App\Http\Controllers\IncomingLetterController::class);

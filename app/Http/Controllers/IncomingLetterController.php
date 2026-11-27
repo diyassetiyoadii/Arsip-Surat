@@ -9,11 +9,14 @@ use App\Models\Attachment;
 use App\Models\Classification;
 use App\Models\Config;
 use App\Models\Letter;
-use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use ZipArchive;
+use Exception;
 
 class IncomingLetterController extends Controller
 {
@@ -26,11 +29,7 @@ class IncomingLetterController extends Controller
     public function index(Request $request): View
     {
         $query = Letter::incoming();
-
-        // Apply classification filter if provided
-        if ($request->filled('classification_code') && $request->classification_code != 'all') {
-            $query->where('classification_code', $request->classification_code);
-        }
+        $query = $this->applyFilters($request, $query);
 
         return view('pages.transaction.incoming.index', [
             'data' => $query->render($request->search),
@@ -49,11 +48,7 @@ class IncomingLetterController extends Controller
     public function agenda(Request $request): View
     {
         $query = Letter::incoming();
-
-        // Apply classification filter if provided
-        if ($request->filled('classification_code') && $request->classification_code != 'all') {
-            $query->where('classification_code', $request->classification_code);
-        }
+        $query = $this->applyFilters($request, $query);
 
         return view('pages.transaction.incoming.agenda', [
             'data' => $query->agenda($request->since, $request->until, $request->filter)->render($request->search),
@@ -78,11 +73,7 @@ class IncomingLetterController extends Controller
         $title = App::getLocale() == 'id' ? "$agenda $letter" : "$letter $agenda";
 
         $query = Letter::incoming();
-
-        // Apply classification filter if provided
-        if ($request->filled('classification_code') && $request->classification_code != 'all') {
-            $query->where('classification_code', $request->classification_code);
-        }
+        $query = $this->applyFilters($request, $query);
 
         return view('pages.transaction.incoming.print', [
             'data' => $query->agenda($request->since, $request->until, $request->filter)->get(),
@@ -91,7 +82,7 @@ class IncomingLetterController extends Controller
             'until' => $request->until,
             'filter' => $request->filter,
             'classification_code' => $request->classification_code,
-            'config' => Config::pluck('value','code')->toArray(),
+            'config' => Config::pluck('value', 'code')->toArray(),
             'title' => $title,
         ]);
     }
@@ -119,7 +110,7 @@ class IncomingLetterController extends Controller
         try {
             $user = auth()->user();
 
-            if ($request->type != LetterType::INCOMING->type()) throw new \Exception(__('menu.transaction.incoming_letter'));
+            if ($request->type != LetterType::INCOMING->type()) throw new Exception(__('menu.transaction.incoming_letter'));
             $newLetter = $request->validated();
             $newLetter['user_id'] = $user->id;
             $letter = Letter::create($newLetter);
@@ -127,7 +118,7 @@ class IncomingLetterController extends Controller
                 foreach ($request->attachments as $attachment) {
                     $extension = $attachment->getClientOriginalExtension();
                     if (!in_array($extension, ['png', 'jpg', 'jpeg', 'pdf'])) continue;
-                    $filename = time() . '-'. $attachment->getClientOriginalName();
+                    $filename = time() . '-' . $attachment->getClientOriginalName();
                     $filename = str_replace(' ', '-', $filename);
                     $attachment->storeAs('public/attachments', $filename);
                     Attachment::create([
@@ -188,7 +179,7 @@ class IncomingLetterController extends Controller
                 foreach ($request->attachments as $attachment) {
                     $extension = $attachment->getClientOriginalExtension();
                     if (!in_array($extension, ['png', 'jpg', 'jpeg', 'pdf'])) continue;
-                    $filename = time() . '-'. $attachment->getClientOriginalName();
+                    $filename = time() . '-' . $attachment->getClientOriginalName();
                     $filename = str_replace(' ', '-', $filename);
                     $attachment->storeAs('public/attachments', $filename);
                     Attachment::create([
@@ -221,5 +212,90 @@ class IncomingLetterController extends Controller
         } catch (\Throwable $exception) {
             return back()->with('error', $exception->getMessage());
         }
+    }
+
+    /**
+     * Mengunduh semua lampiran surat masuk sesuai dengan filter pencarian.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\Response
+     */
+    public function downloadAll(Request $request)
+    {
+        $lettersQuery = Letter::incoming();
+        $lettersQuery = $this->applyFilters($request, $lettersQuery);
+        $letters = $lettersQuery->with('attachments')->get();
+
+        if ($letters->isEmpty()) {
+            return back()->with('error', 'Tidak ada surat yang ditemukan dengan filter tersebut.');
+        }
+
+        $zipFileName = 'surat_masuk_' . now()->format('Ymd_His') . '.zip';
+        $zipFilePath = storage_path('app/' . $zipFileName);
+
+        try {
+            $zip = new ZipArchive;
+            if ($zip->open($zipFilePath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === TRUE) {
+                $filesAddedCount = 0;
+                foreach ($letters as $letter) {
+                    foreach ($letter->attachments as $attachment) {
+                        $filePathOnDisk = 'attachments/' . $attachment->filename;
+                        
+                        if (Storage::disk('public')->exists($filePathOnDisk)) {
+                            $absoluteFilePath = Storage::disk('public')->path($filePathOnDisk);
+                            $fileNameInZip = 'surat_' . $letter->reference_number . '/' . $attachment->filename;
+                            
+                            $zip->addFile($absoluteFilePath, $fileNameInZip);
+                            $filesAddedCount++;
+                        } else {
+                            Log::warning("File lampiran tidak ditemukan: {$filePathOnDisk} (Surat ID: {$letter->id}, Nomor: {$letter->reference_number})");
+                        }
+                    }
+                }
+                $zip->close();
+    
+                if ($filesAddedCount === 0) {
+                    if (file_exists($zipFilePath)) {
+                        unlink($zipFilePath);
+                    }
+                    return back()->with('error', 'Tidak ada lampiran yang ditemukan untuk diunduh. Periksa log aplikasi untuk detailnya.');
+                }
+            } else {
+                return back()->with('error', "Gagal membuka/membuat file ZIP. Pastikan izin folder 'storage/app' benar.");
+            }
+        } catch (\Throwable $e) {
+            Log::error('DownloadAll error: ' . $e->getMessage());
+            return back()->with('error', 'Terjadi kesalahan fatal saat membuat file ZIP. Silakan periksa log aplikasi.');
+        }
+
+        return response()->download($zipFilePath)->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Apply filters to the letter query.
+     *
+     * @param Request $request
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    private function applyFilters(Request $request, $query)
+    {
+        if ($request->filled('search_reference')) {
+            $query->where('reference_number', 'like', '%' . $request->search_reference . '%');
+        }
+
+        if ($request->filled('search_subject')) {
+            $query->where('description', 'like', '%' . $request->search_subject . '%');
+        }
+
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $query->whereBetween('letter_date', [$request->start_date, $request->end_date]);
+        }
+
+        if ($request->filled('classification_code') && $request->classification_code != 'all') {
+            $query->where('classification_code', $request->classification_code);
+        }
+
+        return $query;
     }
 }

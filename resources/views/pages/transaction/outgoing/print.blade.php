@@ -9,42 +9,85 @@
     <style>
         body {
             margin: 0;
-            padding: 0;
+            padding: 0 20px;
             text-align: center;
+            font-family: Arial, sans-serif;
         }
 
-        h1 {
-            margin-bottom: 5px;
+        h1, h2, h4, p {
+            margin: 0;
         }
 
-        h4 {
-            margin-top: 0;
-            font-weight: normal;
+        hr {
+            border: 1px solid black;
         }
 
         table {
             width: 100%;
+            margin-top: 10px;
+            border-collapse: collapse;
         }
 
         table, th, td {
             border: 1px solid black;
-            border-collapse: collapse;
         }
 
         th, td {
-            padding: 10px;
+            padding: 8px;
         }
 
         #filter-section {
-            margin: 30px 0;
-            text-align: start;
+            margin: 20px 0;
+            text-align: left;
+        }
+
+        .kop-container {
+            display: flex;
+            align-items: center;
+            text-align: center;
+            margin-bottom: 5px;
+        }
+
+        .kop-logo {
+            width: 80px;
+            height: 80px;
+            margin-right: 10px;
+        }
+
+        .kop-text {
+            flex: 1;
+        }
+
+        /* Bagian tanda tangan kiri-kanan */
+        .signature-section {
+            width: 100%;
+            margin-top: 50px;
+            display: flex;
+            justify-content: space-between;
+            text-align: center;
+        }
+
+        .signature-box {
+            width: 45%;
+        }
+
+        .signature-space {
+            height: 80px; /* Ruang kosong untuk tanda tangan */
         }
     </style>
 </head>
 <body onload="window.print()">
 
-<h1>{{ $config['institution_name'] }}</h1>
-<h4>{{ $config['institution_address'] }}</h4>
+<!-- Kop Surat -->
+<div class="kop-container">
+    <img src="{{ asset('assets/logo-undaan1.png') }}" width="100" height="120">
+    <div class="kop-text">
+        <h2>PEMERINTAH KABUPATEN KUDUS</h2>
+        <h2>KECAMATAN UNDAAN</h2>
+        <h1>DESA UNDAAN TENGAH</h1>
+        <p>Alamat: {{ $config['institution_address'] }}</p>
+    </div>
+</div>
 <hr>
 
 <h2>{{ $title }}</h2>
@@ -81,6 +124,23 @@
     @endforeach
     </tbody>
 </table>
+
+<!-- Tanda Tangan Kiri - Kanan -->
+<div class="signature-section">
+    <div class="signature-box">
+        <p>Kaur Umum & TU</p>
+        <div class="signature-space"></div>
+        <p><b>(__________________)</b></p>
+        <p>MUFTHNUDDIN</p>
+    </div>
+    <div class="signature-box">
+        <p>Mengetahui,</p>
+        <p>Kepala Desa Undaan Tengah</p>
+        <div class="signature-space"></div>
+        <p><b>(__________________)</b></p>
+        <p>DEDDY ARISANTO,S.E.</p>
+    </div>
+</div>
 
 </body>
 </html>

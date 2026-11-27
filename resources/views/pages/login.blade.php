@@ -32,7 +32,8 @@
     <meta name="description" content=""/>
 
     <!-- Favicon -->
-    <link rel="icon" type="image/x-icon" href="{{asset('sneat/img/favicon/favicon.ico')}}"/>
+    <link rel="icon" type="image/x-icon" href="{{ asset('assets/logo-undaan1.png') }}"/>
+
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -66,8 +67,8 @@
                 <div class="card-body">
                     <!-- Logo -->
                     <div class="app-brand justify-content-center">
-                        <a href="{{ route('home') }}" class="app-brand-link gap-2">
-                            <img src="{{ asset('assets/arsera-logo.png') }}" alt="{{ config('app.name') }}" srcset="" width="75px">
+                        <a href="{{ route('dashboard') }}" class="app-brand-link gap-2">
+                            <img src="{{ asset('assets/logo-undaan1.png') }}" alt="{{ config('app.name') }}" srcset="" width="90px">
                         </a>
                     </div>
 
@@ -78,7 +79,7 @@
                     </div>
                     <!-- /Logo -->
 
-                    <form id="formAuthentication" class="mb-3" action="{{ route('login') }}" method="POST">
+                    <form id="formAuthentication" class="mb-3" action="{{ route('login.process') }}" method="POST">
                         @csrf
                         <div class="mb-3">
                             <x-input-form
@@ -86,6 +87,8 @@
                                 type="email"
                                 :label="__('model.user.email')"
                             />
+
+                            
                         </div>
                         <div class="mb-3">
                             <x-input-form
